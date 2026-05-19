@@ -1,0 +1,19 @@
+---
+description: 商户管理功能业务描述与实现约定，后续开发均以此为准；需求变更时直接修改本规则
+globs: ["**/auth/**", "**/MerchantController*", "**/MerchantService*", "**/MerchantServiceImpl*", "**/MerchantConfig*", "**/MerchantCreate*", "**/MerchantUpdate*", "**/SmsApiCodeConfig*"]
+---
+
+# 商户管理功能（薄层约束）
+
+实现商户列表、新建商户、编辑商户等相关功能时须遵守以下要点；**完整业务描述**见文档。
+
+## 关键约束
+
+- **数据存储**：表 `sms_api_code_config`（商户配置表）；字段顺序：api_code、cid、merchant_name。
+- **列表**：表格列顺序为 API Code、**CID**、商户名称、创建时间、操作；CID 在 API Code 与商户名称之间。
+- **新建商户**：表单项顺序 API Code（必填）、CID（必填）、商户名称（必填）；API Code 创建后不可修改。
+- **编辑商户**：API Code、CID 不可编辑，仅商户名称可编辑；保存时仅更新 merchant_name。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/auth/商户管理功能规则.md ；接口见 @.cursor/docs/auth/商户管理接口文档.md 。

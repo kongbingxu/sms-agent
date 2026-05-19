@@ -1,0 +1,18 @@
+---
+description: 客户回复功能业务描述与实现约定，接收用户回复回调与 MQ 消费回复处理均以此为准；需求变更时直接修改本规则
+globs: ["**/reply/**", "**/Reply*", "**/SmsReply*", "**/UserReply*", "**/ReplyProcess*", "**/UserReplyMQ*"]
+---
+
+# 客户回复功能（薄层约束）
+
+实现接收用户回复回调（阶段一）与 MQ 消费回复处理（阶段二）须遵守以下要点；**完整业务描述与实现约定**见文档。
+
+## 关键约束
+
+- **阶段一**：POST `/api/sms/reply/receive`；入参 apiCode、requestId、replyContent、replyTime 必填；通过 api_code + last_request_id 查会话；写 sms_message（message_type=2），更新 sms_session（case_status=2，last_interaction_time），**不更新** last_request_id；发 MQ 延时 2 分钟、消息体 session_id；返回 code=200。不使用引擎回调中的 phone。
+- **阶段二**：消费 session_id；先校验 session.case_status=4 或 task.status=3 则结束；再取策略→候选模板→对话历史→AI（本期 Mock，**仅 DECISION**）→写 sms_llm_log（prompt_type=DECISION）→发短信前三重校验（TODO）→写 sms_message（message_type=1）、更新 sms_session（**仅** last_request_id、last_interaction_time、case_status；**不更新** summary、extract。对话总结由后续单独作业写入）。
+- **requestId**：发送时生成并存 session.last_request_id；回复回调带回以定位会话；异步再次发送时生成新 requestId 并回写 session。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/reply/客户回复功能规则.md ；流程图与对外接口见 @.cursor/docs/reply/客户回复流程图.md 、 @.cursor/docs/reply/客户回复接口文档.md ；需求叙述见 @.cursor/docs/reply/客户回复功能描述.md 。

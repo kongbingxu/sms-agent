@@ -1,0 +1,20 @@
+---
+description: 策略配置功能业务描述与实现约定，后续开发均以此为准；需求变更时直接修改本规则
+globs: ["**/strategy/**", "**/Strategy*", "**/Merchant*", "**/ApiCodeConfig*"]
+---
+
+# 策略配置功能（薄层约束）
+
+实现策略列表、创建策略、Agent 编排、商户与源策略等相关功能时须遵守以下要点；**完整业务描述与实现约定**见文档。
+
+## 关键约束
+
+- **策略备注/业务场景**：对应表字段 `sms_strategy.user_type`，列表/表单/搜索均用 user_type。
+- **策略列表**：仅展示 is_delete=0 的策略；复制源策略仅展示同 api_code 且 is_effective=1（有效策略）。
+- **is_effective / is_delete**：新建空白策略 is_effective=0、is_delete=0；保存编排后回写 agent_config_id 并 is_effective=1。is_delete 仅表示软删除，不参与有效与否。
+- **策略编号**：后端生成，格式 SmsStrategy+yyyyMMdd+4 位随机数。
+- **创建-复制**：复制 sms_agent_config 与 sms_template_tag_binding，新策略 is_effective=1、is_delete=0；复制时源策略须 is_effective=1；保存编排时更新 sms_strategy.agent_config_id 并 is_effective=1。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/strategy/策略配置功能描述.md ；流程图见 @.cursor/docs/strategy/策略配置流程图.md ；接口见 @.cursor/docs/strategy/策略配置接口文档.md 。

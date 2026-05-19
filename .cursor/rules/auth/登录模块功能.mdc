@@ -1,0 +1,17 @@
+---
+description: 登录模块功能业务描述与实现约定，后续开发均以此为准；需求变更时直接修改本规则
+globs: ["**/auth/**", "**/AuthController*", "**/AuthService*", "**/AuthServiceImpl*", "**/LoginDTO*", "**/RaasService*", "**/RaasProperties*", "**/SmsAgentUserDetail*"]
+---
+
+# 登录模块功能（薄层约束）
+
+实现登录时须遵守以下要点；**完整业务描述**见文档。
+
+## 关键约束
+
+- **登录**：入参用户名、密码、验证码、sessionId 均非空；调用户中心 `auth/login`，成功则写 Redis（key 按 sessionId，过期 1800 秒），返回用户角色信息；失败按用户中心返回原因。
+- **Redis**：key 按 sessionId 维度；登录写入过期 1800 秒。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/auth/登录模块功能规则.md ；若存在接口文档则见 @.cursor/docs/auth/ 下对应文档。

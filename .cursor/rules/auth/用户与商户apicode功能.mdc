@@ -1,0 +1,20 @@
+---
+description: 用户与商户apicode关系功能规则与实现约定，后续开发以此为准
+globs: ["**/auth/**", "**/UserApicodeController*", "**/UserApicodeService*", "**/UserApicodeServiceImpl*", "**/UserApicodeSaveDTO*", "**/UserApicodeVO*", "**/SmsUserApicode*"]
+---
+
+# 用户与商户apicode功能（薄层约束）
+
+实现「按用户查询 apicode」与「按用户保存 apicode（无则插入、有则更新）」时，遵循以下约束。
+
+## 关键约束
+
+- **数据存储**：表 `sms_user_apicode`；核心字段 `user_id`、`api_code`、`is_delete`，唯一索引 `uk_user_id`。
+- **查询规则**：按 `user_id` 查询未删除数据（`is_delete=0`）；命中返回单条，未命中返回空数据。
+- **保存规则**：同 `user_id` 无记录则插入，有记录则更新 `api_code`；唯一键冲突时返回明确业务错误提示。
+- **鉴权边界**：当前服务层可不强制校验「本人/管理员」关系，生产环境由网关或上层统一控制。
+- **审计字段**：`create_en` / `update_en` 优先取登录上下文用户名；无上下文按当前实现约定处理。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/auth/用户与商户apicode功能规则.md；接口定义见 @.cursor/docs/auth/用户与商户apicode接口文档.md。

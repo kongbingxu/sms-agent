@@ -1,0 +1,40 @@
+---
+description: 项目全局编码约定，所有模块开发时均须遵守
+alwaysApply: true
+---
+
+# 全局编码约定
+
+## 技术栈（概要）
+- **运行时**：JDK 17、Spring Boot 3.5.6
+- **中间件**：OceanBase（主库）、Redis、RocketMQ
+- 详细版本与配置见 [.cursor/docs/tech-stack.md](../docs/tech-stack.md)
+
+## 模块职责
+- **sms-agent-web**：与前端交互的接口层（Controller / Service / VO / DTO）
+- **sms-agent-task**：作业执行、回调处理、MQ 消费（Job / Consumer / Provider）
+- **sms-agent-common**：公共实体、Mapper、工具类、枚举
+
+## 日志规范
+- 项目日志级别为 warn，**必须使用 `log.warn()`，禁止使用 `log.info()`**
+- 异常日志使用 `log.error()`
+
+## 数据库
+- OceanBase（兼容 MySQL 语法），连接与驱动配置见 docs/tech-stack.md
+- ORM：MyBatis-Plus；逻辑删除字段 `is_delete`（0-正常，1-删除）
+- BaseEntity 使用 `@TableLogic` 处理逻辑删除；如需查询含已删除记录，使用自定义 Mapper XML
+
+## 编码规范
+- Controller 层统一返回 `ApiResult<T>`（详见 rules/api-response-format.mdc）
+- 变量/方法命名使用 camelCase，常量使用 UPPER_SNAKE_CASE
+- 禁止魔术数字，使用枚举或常量定义
+- 所有外部接口调用需有异常处理与日志记录
+- **文档与实现闭环**：需求描述、文档与代码产出完成后，须自查逻辑细节是否闭环（分支、异常、边界、状态流转一致）。
+- **先文档后代码（AI 协作）**：用户要求 Cursor 修改需求或代码时，须**先**更新相关 `docs/`（及涉及的 `tests/`、`plans/`、`rules/`），**再**生成或修改实现；流程说明见 [cursor-workflow.mdc](cursor-workflow.mdc) §四。`docs/数据库设计.md` 的修改仍须用户确认后方可由 Agent 落盘。
+
+## .cursor 目录使用约定
+- @.cursor/docs/数据库设计.md：该文件不能被cursor自动修改，如需修改，需要得到用户确认
+- **rules/**：编码规范与约束（轻量，自动/按需注入）
+- **docs/**：项目知识库，DB DDL、外部接口文档、流程图等（手动 @ 引用）
+- **plans/**：开发计划，完成后归档至 plans/archive/（手动 @ 引用）
+- **tests/**：测试用例规格，先于代码生成，人工审核后再编码（手动 @ 引用）

@@ -1,0 +1,46 @@
+---
+description: 告警码使用规范，生成需钉钉告警的代码时从 AlarmSendCodeEnum 中按场景选择
+globs: ["**/*ServiceImpl.java", "**/*Consumer*.java", "**/*Job.java", "**/*Handler.java", "**/AlarmSendCodeEnum.java", "**/*Client*.java"]
+---
+
+# 告警码使用规范
+
+## 约定
+
+- 需要钉钉告警时，使用 `AlarmApiClient.sendAlarm(content, title, AlarmSendCodeEnum.XXX.getCode())`，并保留 `log.error`。
+- `AlarmApiClient` 注入后视为必存在，无需 null 检查。
+- 告警码从 `AlarmSendCodeEnum` 中选择，**不得硬编码字符串**。新增告警场景时先在枚举中增加再使用。
+
+## 告警码与场景对照（按数字区分重要程度）
+
+| code 区间 | 含义 | 枚举常量 | 使用场景 |
+|-----------|------|----------|----------|
+| **1xxxx** | 需立即关注 | `GLOBAL_EXCEPTION` | 全局未捕获异常（Controller 全局异常处理器） |
+| 1xxxx | 需立即关注 | `REACH_TEMPLATE_ERROR` | 触达模板异常，任务无法执行 |
+| **2xxxx** | 页面/操作 | `WEB_OPERATION_ERROR` | 编排快照 JSON 序列化/解析失败、规则生成/AI 打标 LLM 或 JSON 异常、其他页面或接口操作失败 |
+| **3xxxx** | 任务调度 | `JOB_EXECUTION_ERROR` | 首次触达/对话总结/获取模板等定时 Job 执行异常 |
+| 3xxxx | 任务调度 | `TEMPLATE_SYNC_ERROR` | 模板/模型同步失败 |
+| **4xxxx** | 接口调用 | `SMS_ENGINE_ERROR` | 短信引擎调用失败或重试耗尽（发送、模板列表、authToken、解析异常） |
+| 4xxxx | 接口调用 | `LLM_INVOKE_ERROR` | LLM 调用重试耗尽或异常（总结、打标、规则生成、决策、generate） |
+| 4xxxx | 接口调用 | `THIRD_PARTY_API_ERROR` | 三方 HTTP 接口异常（如用户中心登录） |
+| 4xxxx | 接口调用 | `DECODE_GRPC_ERROR` | 加解密 GRPC 调用失败或客户端初始化失败 |
+| 4xxxx | 接口调用 | `ALARM_SEND_ERROR` | 告警发送通道自身异常（仅日志标记，避免递归告警） |
+| **5xxxx** | 中间件 | `ROCKETMQ_CONSUMER_ERROR` | RocketMQ 消费异常 |
+
+## 示例
+
+```java
+// 注入（无 null 检查）
+@Autowired
+private AlarmApiClient alarmClient;
+
+// 告警内容建议包含关键上下文：requestId、taskId、sessionId、apiCode 等
+String errorMsg = String.format("短信引擎发送重试耗尽仍失败，sessionId: %s", sessionId);
+log.error("短信引擎发送重试耗尽仍失败，sessionId: {}", sessionId, e);
+alarmClient.sendAlarm(errorMsg, "短信引擎发送异常", AlarmSendCodeEnum.SMS_ENGINE_ERROR.getCode());
+```
+
+## 参考
+
+- 枚举定义：`sms-agent-common` 模块 `AlarmSendCodeEnum`
+- 详细说明与 SRE 配置建议：`.cursor/docs/alarm-code.md`

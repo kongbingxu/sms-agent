@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsLlmModelMapper">
+    <!-- 全表物理删除，供获取模型同步先删后插 -->
+    <delete id="physicalDeleteAll">
+        DELETE FROM sms_llm_model
+    </delete>
+
+    <!-- 批量插入模型，供获取模型同步使用 -->
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sms_llm_model (llm_merchant_id, llm_merchant_name, extend, is_delete, create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.llmMerchantId}, #{item.llmMerchantName}, #{item.extend}, 0, NOW(), NOW())
+        </foreach>
+    </insert>
+</mapper>

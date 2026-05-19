@@ -1,0 +1,20 @@
+---
+description: 交互短信任务功能业务描述与实现约定，开发任务列表、案件管理、终止与变量查看等均以此为准；需求变更时直接修改本规则
+globs: ["**/task/**", "**/SmsTask*", "**/CaseList*", "**/SmsCase*", "**/SmsSession*"]
+---
+
+# 交互短信任务（薄层约束）
+
+实现任务列表、案件管理、终止、变量查看等功能时须遵守以下要点；**完整业务描述与实现约定**见文档。
+
+## 关键约束
+
+- **基础路径**：`/api/v1/sms-tasks`；统一响应成功 code="1"，失败 code="0"|"100003"|"500"。
+- **任务创建/修改**：任务表不存 initial_template_id，由后端从策略 → agent_config_id → Agent 编排 initial_template_id 带出并校验非空；SmsTaskCreateDTO 不含 initialTemplateId。**仅「执行失败」(4) 状态任务允许修改**，修改保存后状态置为未启动。
+- **案件状态枚举**：0-待处理，1-待回复，2-交互中，3-触达失败，4-手动终止；有关联会话以会话 case_status 为准，否则以案件 status 为准。
+- **终止案件**：待启动(0) 则改案件表 status=4；否则按 taskId+caseId 查会话，存在则会话 case_status=4。
+- **路径参数**：@PathVariable 显式指定 taskId、caseId 等名称。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/task/交互短信任务功能规则.md ；接口与 Postman 用例见 @.cursor/docs/task/交互短信任务接口文档.md 。

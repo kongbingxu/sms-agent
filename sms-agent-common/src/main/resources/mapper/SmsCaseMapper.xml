@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsCaseMapper">
+
+    <!-- 批量插入案件 -->
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sms_case (api_code, task_id, request_id, encrypt, case_no, phone, org_phone, tel_opt, tel_opt_name, province, reg_location, call_summary, variables, status, extend, is_delete, create_en, update_en, create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.apiCode}, #{item.taskId}, #{item.requestId}, #{item.encrypt}, #{item.caseNo}, #{item.phone}, #{item.orgPhone}, #{item.telOpt}, #{item.telOptName}, #{item.province}, #{item.regLocation}, #{item.callSummary}, #{item.variables}, #{item.status}, #{item.extend}, 0, #{item.createEn}, #{item.updateEn}, #{item.createTime}, #{item.updateTime})
+        </foreach>
+    </insert>
+
+    <!-- 外呼开放接口批量导入：与 uk_sms_case_task_request 配合，重复 task_id+request_id 不报错 -->
+    <insert id="insertBatchIgnore" useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO sms_case (api_code, task_id, request_id, encrypt, case_no, phone, org_phone, tel_opt, tel_opt_name, province, reg_location, call_summary, variables, status, extend, is_delete, create_en, update_en, create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.apiCode}, #{item.taskId}, #{item.requestId}, #{item.encrypt}, #{item.caseNo}, #{item.phone}, #{item.orgPhone}, #{item.telOpt}, #{item.telOptName}, #{item.province}, #{item.regLocation}, #{item.callSummary}, #{item.variables}, #{item.status}, #{item.extend}, 0, #{item.createEn}, #{item.updateEn}, #{item.createTime}, #{item.updateTime})
+        </foreach>
+    </insert>
+
+    <!-- 分页：案件表 left join 会话表（按 task_id + case_id 关联），案件状态有关联以会话为准否则以案件为准 -->
+    <select id="selectCaseWithSessionPage" resultType="com.br.sms.agentcommon.dto.CaseSessionJoinDTO">
+        SELECT
+            c.id as caseId,
+            c.api_code,
+            c.case_no,
+            c.phone,
+            c.encrypt,
+            c.tel_opt,
+            c.province,
+            c.reg_location,
+            c.create_time as caseCreateTime,
+            s.id as sessionId,
+            CASE WHEN s.id IS NOT NULL THEN s.status ELSE c.status END AS status,
+            s.first_reach_time,
+            s.last_interaction_time,
+            0 AS interactionRounds,
+            s.summary,
+            s.extract
+        FROM sms_case c
+        LEFT JOIN sms_session s
+               ON s.task_id = c.task_id
+              AND s.case_id = c.id
+              AND s.is_delete = 0
+        WHERE c.task_id = #{taskId}
+          AND c.is_delete = 0
+        <if test="phone != null and phone != ''">
+            AND c.phone = #{phone}
+        </if>
+        <if test="caseNo != null and caseNo != ''">
+            AND c.case_no = #{caseNo}
+        </if>
+        <if test="status != null">
+            AND (
+                (s.id IS NOT NULL AND s.status = #{status})
+                OR (s.id IS NULL AND c.status = #{status})
+            )
+        </if>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="selectInteractionRoundsBySessionIds" resultType="com.br.sms.agentcommon.dto.SessionInteractionRoundDTO">
+        SELECT
+            m.session_id AS sessionId,
+            COUNT(DISTINCT m.request_id) AS interactionRounds
+        FROM sms_message m
+        WHERE m.is_delete = 0
+          AND m.message_type = 2
+          AND m.session_id IN
+        <foreach collection="sessionIds" item="sessionId" open="(" separator="," close=")">
+            #{sessionId}
+        </foreach>
+        GROUP BY m.session_id
+    </select>
+</mapper>

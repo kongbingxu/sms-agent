@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsSessionMapper">
+
+    <!-- 交互短信明细分页：以 sms_session 为主表，关联 sms_case、sms_task、sms_strategy，按前端条件与分页查询 -->
+    <select id="selectSmsDetailPage" resultType="com.br.sms.agentcommon.dto.SmsDetailJoinDTO">
+        SELECT
+            c.id AS caseId,
+            s.id AS session_id,
+            s.api_code,
+            t.task_name,
+            s.task_id,
+            t.status AS task_status,
+            g.strategy_name,
+            s.case_no,
+            s.phone,
+            c.encrypt,
+            s.status,
+            0 AS interactionRounds,
+            s.call_back,
+            s.summary,
+            s.extract,
+            s.first_reach_time,
+            s.last_interaction_time,
+            c.tel_opt,
+            c.province,
+            c.reg_location,
+            s.blacklist_type
+        FROM sms_session s
+        LEFT JOIN sms_case c ON c.id = s.case_id AND c.task_id = s.task_id AND c.is_delete = 0
+        LEFT JOIN sms_task t ON t.id = s.task_id AND t.is_delete = 0
+        LEFT JOIN sms_strategy g ON g.id = t.strategy_id AND g.is_delete = 0
+        WHERE s.is_delete = 0
+        <if test="apiCode != null and apiCode != ''">
+            AND s.api_code = #{apiCode}
+        </if>
+        <if test="taskId != null">
+            AND s.task_id = #{taskId}
+        </if>
+        <if test="taskName != null and taskName != ''">
+            AND t.task_name LIKE CONCAT('%', #{taskName}, '%')
+        </if>
+        <if test="strategyId != null">
+            AND t.strategy_id = #{strategyId}
+        </if>
+        <if test="strategyName != null and strategyName != ''">
+            AND g.strategy_name LIKE CONCAT('%', #{strategyName}, '%')
+        </if>
+        <if test="startTime != null">
+            AND s.first_reach_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND s.first_reach_time &lt; #{endTime}
+        </if>
+        <if test="caseNo != null and caseNo != ''">
+            AND s.case_no = #{caseNo}
+        </if>
+        <if test="phone != null and phone != ''">
+            AND s.phone = #{phone}
+        </if>
+        <if test="status != null">
+            AND s.status = #{status}
+        </if>
+        <if test="operator != null and operator != ''">
+            AND c.tel_opt = #{operator}
+        </if>
+        <if test="regLocation != null and regLocation != ''">
+            AND c.reg_location LIKE CONCAT('%', #{regLocation}, '%')
+        </if>
+        <if test="blacklistType != null">
+            AND s.blacklist_type = #{blacklistType}
+        </if>
+        ORDER BY COALESCE(s.first_reach_time, s.create_time) DESC
+    </select>
+
+</mapper>

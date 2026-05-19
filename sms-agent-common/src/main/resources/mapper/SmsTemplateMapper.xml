@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsTemplateMapper">
+    <!-- 按 api_code 物理删除，供获取模板作业先删后插 -->
+    <delete id="physicalDeleteByApiCode">
+        DELETE FROM sms_template WHERE api_code = #{apiCode}
+    </delete>
+
+    <!-- 批量插入模板，供获取模板作业使用 -->
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sms_template (api_code, engine_template_id, key_name, body, extend, is_delete, create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.apiCode}, #{item.engineTemplateId}, #{item.keyName}, #{item.body}, #{item.extend}, 0, NOW(), NOW())
+        </foreach>
+    </insert>
+</mapper>

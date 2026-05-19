@@ -1,0 +1,457 @@
+---
+description: 前端接口统一返回格式规范（ApiResult / ResultCode / ServiceResultEnum）
+globs: ["**/controller/**", "**/dto/**", "**/vo/**", "**/common/ApiResult.java", "**/common/enums/**", "**/exception/**"]
+---
+
+# 前端接口返回格式规范
+
+## 统一响应格式
+
+所有与前端交互的接口（sms-agent-web模块）必须使用统一的响应格式。
+
+### 响应结构
+
+```json
+{
+  "code": "1",
+  "message": "操作成功",
+  "data": {}
+}
+```
+
+### 字段说明
+
+| 字段 | 类型 | 说明 | 示例 |
+|------|------|------|------|
+| `code` | String | 状态码 | "1" 表示成功 |
+| `message` | String | 响应消息 | "操作成功"、"参数错误"等 |
+| `data` | Object/Array | 响应数据 | 具体业务数据，可为null |
+
+### 状态码规范
+
+**重要**：只使用以下四个状态码，不允许使用其他错误码。
+
+#### 成功状态码
+- `"1"`：操作成功（对应 ResultCode.SUCCESS）
+
+#### 失败状态码
+- `"0"`：操作失败（对应 ResultCode.FAIL）
+- `"100003"`：参数错误（对应 ResultCode.PARAM_ERROR）
+- `"500"`：系统内部错误（对应 ResultCode.INTERNAL_SERVER_ERROR）
+
+---
+
+## 代码实现
+
+### 1. ApiResult 类（前端接口返回格式）
+
+**位置**：`sms-agent-common/src/main/java/com/br/sms/agentcommon/common/ApiResult.java`
+
+**说明**：使用 String 类型的 code，用于所有 Controller 的返回类型。
+
+```java
+package com.br.sms.agentcommon.common;
+
+import lombok.Data;
+import lombok.experimental.Accessors;
+import java.io.Serializable;
+
+@Data
+@Accessors(chain = true)
+public class ApiResult<T> implements Serializable {
+    private static final long serialVersionUID = 1L;
+    
+    private String code;
+    private T data;
+    private String message;
+    
+    public static <T> ApiResult<T> success() {
+        return new ApiResult<T>().setCode("1").setMessage("操作成功");
+    }
+    
+    public static <T> ApiResult<T> success(T data) {
+        return new ApiResult<T>().setCode("1").setMessage("操作成功").setData(data);
+    }
+    
+    public static <T> ApiResult<T> success(String message) {
+        return new ApiResult<T>().setCode("1").setMessage(message);
+    }
+    
+    public static <T> ApiResult<T> success(T data, String message) {
+        return new ApiResult<T>().setCode("1").setMessage(message).setData(data);
+    }
+    
+    public static <T> ApiResult<T> fail(String message) {
+        return new ApiResult<T>().setCode("0").setMessage(message);
+    }
+    
+    public static <T> ApiResult<T> fail(String code, String message) {
+        return new ApiResult<T>().setCode(code).setMessage(message);
+    }
+    
+    public static <T> ApiResult<T> fail(String code, String message, T data) {
+        return new ApiResult<T>().setCode(code).setMessage(message).setData(data);
+    }
+}
+```
+
+### 2. ResultCode 枚举（内部使用）
+
+**位置**：`sms-agent-common/src/main/java/com/br/sms/agentcommon/common/enums/ResultCode.java`
+
+**说明**：使用 Integer 类型的 value，用于内部 Result 类或 Service 层。
+
+```java
+package com.br.sms.agentcommon.common.enums;
+
+import lombok.Getter;
+
+@Getter
+public enum ResultCode {
+    SUCCESS(1),
+    PARAM_ERROR(100003),
+    FAIL(0),
+    INTERNAL_SERVER_ERROR(500);
+
+    private final Integer value;
+
+    ResultCode(Integer value) {
+        this.value = value;
+    }
+}
+```
+
+### 3. ServiceResultEnum 枚举（前端接口错误码）
+
+**位置**：`sms-agent-common/src/main/java/com/br/sms/agentcommon/common/enums/ServiceResultEnum.java`
+
+**说明**：使用 String 类型的 code，用于 ApiResult 的错误码映射。**只使用四个枚举值，与 ResultCode 对应。**
+
+```java
+package com.br.sms.agentcommon.common.enums;
+
+import lombok.Getter;
+
+@Getter
+public enum ServiceResultEnum {
+    SUCCESS("1", "操作成功"),
+    FAIL("0", "操作失败"),
+    PARAM_ERROR("100003", "参数错误"),
+    INTERNAL_SERVER_ERROR("500", "系统异常");
+    
+    private final String code;
+    private final String message;
+    
+    ServiceResultEnum(String code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+}
+```
+
+**映射关系**：
+- `ResultCode.SUCCESS(1)` → `ServiceResultEnum.SUCCESS("1")`
+- `ResultCode.FAIL(0)` → `ServiceResultEnum.FAIL("0")`
+- `ResultCode.PARAM_ERROR(100003)` → `ServiceResultEnum.PARAM_ERROR("100003")`
+- `ResultCode.INTERNAL_SERVER_ERROR(500)` → `ServiceResultEnum.INTERNAL_SERVER_ERROR("500")`
+
+---
+
+## Controller 使用规范
+
+### 基本用法
+
+```java
+@RestController
+@RequestMapping("/api/v1/strategies")
+@RequiredArgsConstructor
+public class StrategyController {
+    
+    private final StrategyService strategyService;
+    
+    /**
+     * 查询列表 - 成功返回数据
+     */
+    @GetMapping
+    public ApiResult<PageResult<StrategyVO>> list(StrategyQueryDTO queryDTO) {
+        PageResult<StrategyVO> result = strategyService.list(queryDTO);
+        return ApiResult.success(result);
+    }
+    
+    /**
+     * 查询详情 - 成功返回数据
+     */
+    @GetMapping("/{strategyCode}")
+    public ApiResult<StrategyVO> getByStrategyCode(@PathVariable String strategyCode) {
+        StrategyVO vo = strategyService.getByStrategyCode(strategyCode);
+        if (vo == null) {
+            return ApiResult.fail(ServiceResultEnum.FAIL.getCode(), "策略不存在");
+        }
+        return ApiResult.success(vo);
+    }
+    
+    /**
+     * 创建 - 成功返回数据
+     */
+    @PostMapping
+    public ApiResult<StrategyVO> create(@Valid @RequestBody StrategyCreateDTO createDTO) {
+        StrategyVO vo = strategyService.create(createDTO);
+        return ApiResult.success(vo);
+    }
+    
+    /**
+     * 删除 - 成功无数据
+     */
+    @DeleteMapping("/{id}")
+    public ApiResult<Void> delete(@PathVariable Long id) {
+        strategyService.delete(id);
+        return ApiResult.success();
+    }
+    
+    /**
+     * 失败返回
+     */
+    @PostMapping("/{id}/end")
+    public ApiResult<Void> endTask(@PathVariable Long id) {
+        try {
+            strategyService.endTask(id);
+            return ApiResult.success();
+        } catch (BusinessException e) {
+            return ApiResult.fail(ServiceResultEnum.FAIL.getCode(), e.getMessage());
+        }
+    }
+}
+```
+
+### 使用 ServiceResultEnum
+
+```java
+// 成功
+return ApiResult.success(data);
+return ApiResult.success(data, ServiceResultEnum.SUCCESS.getMessage());
+
+// 失败 - 只使用四个枚举值
+return ApiResult.fail(ServiceResultEnum.FAIL.getCode(), "操作失败");
+return ApiResult.fail(ServiceResultEnum.PARAM_ERROR.getCode(), 
+                     ServiceResultEnum.PARAM_ERROR.getMessage());
+return ApiResult.fail(ServiceResultEnum.INTERNAL_SERVER_ERROR.getCode(), 
+                     ServiceResultEnum.INTERNAL_SERVER_ERROR.getMessage());
+```
+
+---
+
+## 全局异常处理
+
+### GlobalExceptionHandler 更新
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    
+    /**
+     * 参数校验异常
+     */
+    @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
+    public ApiResult<?> handleValidationException(Exception e) {
+        String message = "参数校验失败";
+        if (e instanceof MethodArgumentNotValidException) {
+            MethodArgumentNotValidException ex = (MethodArgumentNotValidException) e;
+            message = ex.getBindingResult().getFieldErrors().stream()
+                    .map(FieldError::getDefaultMessage)
+                    .collect(Collectors.joining(", "));
+        }
+        log.warn("参数校验失败: {}", message);
+        return ApiResult.fail(ServiceResultEnum.PARAM_ERROR.getCode(), message);
+    }
+    
+    /**
+     * 运行时异常
+     */
+    @ExceptionHandler(RuntimeException.class)
+    public ApiResult<?> handleRuntimeException(RuntimeException e) {
+        log.error("运行时异常", e);
+        return ApiResult.fail(ServiceResultEnum.INTERNAL_SERVER_ERROR.getCode(), e.getMessage());
+    }
+    
+    /**
+     * 系统异常
+     */
+    @ExceptionHandler(Exception.class)
+    public ApiResult<?> handleException(Exception e) {
+        log.error("系统异常", e);
+        return ApiResult.fail(ServiceResultEnum.INTERNAL_SERVER_ERROR.getCode(), 
+                             ServiceResultEnum.INTERNAL_SERVER_ERROR.getMessage());
+    }
+}
+```
+
+---
+
+## 响应示例
+
+### 成功响应（有数据）
+
+```json
+{
+  "code": "1",
+  "message": "操作成功",
+  "data": {
+    "id": 1001,
+    "strategyCode": "STR-3700001-1708761600000",
+    "strategyName": "M1-高频催收策略"
+  }
+}
+```
+
+### 成功响应（分页数据）
+
+```json
+{
+  "code": "1",
+  "message": "操作成功",
+  "data": {
+    "records": [
+      {
+        "id": 1001,
+        "strategyCode": "STR-3700001-1708761600000",
+        "strategyName": "M1-高频催收策略"
+      }
+    ],
+    "total": 10,
+    "current": 1,
+    "size": 10,
+    "pages": 1
+  }
+}
+```
+
+### 成功响应（无数据）
+
+```json
+{
+  "code": "1",
+  "message": "操作成功",
+  "data": null
+}
+```
+
+### 失败响应（操作失败）
+
+```json
+{
+  "code": "0",
+  "message": "操作失败",
+  "data": null
+}
+```
+
+### 失败响应（参数错误）
+
+```json
+{
+  "code": "100003",
+  "message": "策略名称不能为空",
+  "data": null
+}
+```
+
+### 失败响应（系统异常）
+
+```json
+{
+  "code": "500",
+  "message": "系统异常",
+  "data": null
+}
+```
+
+---
+
+## 注意事项
+
+1. **所有 Controller 方法必须返回 `ApiResult<T>` 格式**
+2. **成功时 code 使用 "1"（对应 ResultCode.SUCCESS）**
+3. **失败时 code 只使用以下三个值**：
+   - `"0"`：操作失败（对应 ResultCode.FAIL）
+   - `"100003"`：参数错误（对应 ResultCode.PARAM_ERROR）
+   - `"500"`：系统异常（对应 ResultCode.INTERNAL_SERVER_ERROR）
+4. **不允许使用其他错误码**，所有错误场景必须映射到上述四个枚举值之一
+5. **data 字段可以为 null（无数据时）**
+6. **分页数据使用 `PageResult<T>` 包装在 data 中**
+7. **Service 层继续使用 `Result<T>`（Integer code），Controller 层转换为 `ApiResult<T>`（String code）**
+8. **使用 `@Accessors(chain = true)` 支持链式调用**
+9. **异常处理统一返回 `ApiResult<?>` 格式**
+
+---
+
+## 迁移指南
+
+### 现有代码迁移步骤
+
+1. **创建 ApiResult 类**：在 `sms-agent-common` 模块创建
+2. **创建 ServiceResultEnum 枚举**：定义前端错误码
+3. **创建 ResultCode 枚举**：按照提供的格式创建
+4. **更新 GlobalExceptionHandler**：返回 `ApiResult<?>` 格式
+5. **逐个更新 Controller**：将返回类型从 `Result<T>` 改为 `ApiResult<T>`
+6. **更新 Service 层**：保持使用 `Result<T>`（内部使用）
+
+### 迁移示例
+
+**迁移前**：
+```java
+@GetMapping
+public Result<PageResult<StrategyVO>> list(StrategyQueryDTO queryDTO) {
+    PageResult<StrategyVO> result = strategyService.list(queryDTO);
+    return Result.success(result);
+}
+```
+
+**迁移后**：
+```java
+@GetMapping
+public ApiResult<PageResult<StrategyVO>> list(StrategyQueryDTO queryDTO) {
+    PageResult<StrategyVO> result = strategyService.list(queryDTO);
+    return ApiResult.success(result);
+}
+```
+
+---
+
+## 错误码使用说明
+
+**重要**：只使用四个枚举值，不允许扩展其他错误码。
+
+### 错误码映射规则
+
+所有业务错误场景必须映射到以下四个枚举值之一：
+
+1. **成功场景**：使用 `ServiceResultEnum.SUCCESS("1")`
+   - 查询成功、创建成功、更新成功、删除成功等
+
+2. **通用失败**：使用 `ServiceResultEnum.FAIL("0")`
+   - 资源不存在、业务逻辑失败、操作被拒绝等
+   - 示例：策略不存在、任务运行中无法修改、策略未激活等
+
+3. **参数错误**：使用 `ServiceResultEnum.PARAM_ERROR("100003")`
+   - 参数校验失败、必填参数缺失、参数格式错误等
+
+4. **系统异常**：使用 `ServiceResultEnum.INTERNAL_SERVER_ERROR("500")`
+   - 系统内部错误、数据库异常、外部服务调用失败等
+
+### 示例：业务错误映射
+
+```java
+// 资源不存在 → FAIL
+if (vo == null) {
+    return ApiResult.fail(ServiceResultEnum.FAIL.getCode(), "策略不存在");
+}
+
+// 业务规则校验失败 → FAIL
+if (task.getStatus() == TaskStatusEnum.RUNNING) {
+    return ApiResult.fail(ServiceResultEnum.FAIL.getCode(), "任务运行中，无法修改");
+}
+
+// 参数校验失败 → PARAM_ERROR（由全局异常处理器自动处理）
+
+// 系统异常 → INTERNAL_SERVER_ERROR（由全局异常处理器自动处理）
+```

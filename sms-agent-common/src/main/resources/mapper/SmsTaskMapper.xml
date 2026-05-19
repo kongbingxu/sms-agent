@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsTaskMapper">
+
+    <!-- 任务列表分页：按 taskId、apiCode、策略、任务名/类型/状态、创建时间与截止时间范围筛选 -->
+    <select id="selectTaskPage" resultType="com.br.sms.agentcommon.entity.SmsTask">
+        SELECT id, api_code, strategy_id, task_name, source, task_type, start_time, end_time, status, remark, total_cases, extend, is_delete, create_en, update_en, create_time, update_time
+        FROM sms_task
+        WHERE is_delete = 0
+        <if test="query.taskId != null">
+            AND id = #{query.taskId}
+        </if>
+        <if test="query.apiCode != null and query.apiCode != ''">
+            AND api_code = #{query.apiCode}
+        </if>
+        <if test="query.strategyId != null">
+            AND strategy_id = #{query.strategyId}
+        </if>
+        <if test="query.taskName != null and query.taskName != ''">
+            AND task_name LIKE CONCAT('%', #{query.taskName}, '%')
+        </if>
+        <if test="query.source != null">
+            AND source = #{query.source}
+        </if>
+        <if test="query.taskType != null">
+            AND task_type = #{query.taskType}
+        </if>
+        <if test="query.status != null">
+            AND status = #{query.status}
+        </if>
+        <if test="query.createTimeStart != null">
+            AND create_time &gt;= #{query.createTimeStart}
+        </if>
+        <if test="query.createTimeEnd != null">
+            AND create_time &lt; #{query.createTimeEnd}
+        </if>
+        <if test="query.endTimeStart != null">
+            AND end_time &gt;= #{query.endTimeStart}
+        </if>
+        <if test="query.endTimeEnd != null">
+            AND end_time &lt; #{query.endTimeEnd}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+</mapper>

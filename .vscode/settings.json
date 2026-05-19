@@ -1,0 +1,36 @@
+{
+    // Maven 配置（与 IDEA 一致：使用同一份 settings.xml）
+    "java.configuration.maven.userSettings": "D:\\develop\\prop-setting\\marketing\\settings.xml",
+    "java.configuration.maven.globalSettings": "D:\\develop\\prop-setting\\marketing\\settings.xml",
+    "maven.settingsFile": "D:\\develop\\prop-setting\\marketing\\settings.xml",
+    // "maven.executable.path": "${env:MAVEN_HOME}/bin/mvn.cmd",
+    "maven.terminal.useJavaHome": true,
+    "java.import.maven.enabled": true,
+
+    // Maven 本地仓库路径（与 IDEA 一致）
+    "maven.localRepository": "D:\\tools\\maven\\m2",
+    "java.configuration.maven.localRepository": "D:\\tools\\maven\\m2",
+
+    // Java 运行时配置
+    "java.configuration.runtimes": [],
+
+    // Maven 终端环境变量
+    // "maven.terminal.customEnv": [
+    //     {
+    //         "environmentVariable": "MAVEN_HOME",
+    //         "value": "${env:MAVEN_HOME}"
+    //     }
+    // ],
+
+    // 自动刷新 Maven 项目
+    "java.autobuild.enabled": true,
+    "java.clean.workspace": false,
+
+    // 强制使用指定的 Maven 设置
+    "java.configuration.updateBuildConfiguration": "automatic",
+
+    // Java 项目配置
+    "java.configuration.maven.notCoveredPluginExecutionSeverity": "ignore",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "maven.view": "hierarchical"
+}

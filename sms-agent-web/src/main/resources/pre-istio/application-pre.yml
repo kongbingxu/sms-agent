@@ -1,0 +1,129 @@
+server:
+  port: 19628
+
+# SpringDoc OpenAPI (Swagger UI)
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    url: /compass-api/api/sms-agent-web/v3/api-docs
+    config-url: /compass-api/api/sms-agent-web/v3/api-docs/swagger-config
+
+
+# 下游接口：域名/服务名抽象，接口 URL 区分（pre-istio），二级目录 antaios / robotai-support / sms-web
+api:
+  antaios:
+    baseUrl: http://antaios-app-voice.default.svc.cluster.local
+    llmMerchants: ${api.antaios.baseUrl}/voice/llmApp/llmMerchants
+    generate: ${api.antaios.baseUrl}/voice/llmApp/generate
+  robotai-support:
+    baseUrl: http://pdai.brapp.com/robotai-support-service
+    phoneLocation: ${api.robotai-support.baseUrl}/location/idAndPhoneBatch
+  sms-web:
+    baseUrl: http://k8s.brapp.com/compass-api/api/sms-web-api
+    templateListByType: ${api.sms-web.baseUrl}/template/listByType
+    send2Queue: ${api.sms-web.baseUrl}/sms/send2Queue
+
+# 用户中心
+raas:
+  baseUrl: http://auge-app-op
+  loginUrl: ${raas.baseUrl}/auth/login
+  logoutUrl: ${raas.baseUrl}/auth/loginOut
+  isProxy: false
+
+otherConfig:
+  encodeMapping:
+    appName: SMSAGENT
+    appSecretKey: f74dff5d829e4e60237b7b841da38542
+
+
+spring:
+  application:
+    name: sms-agent-web
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://10.100.151.202:2888/sms_agent?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ENC(mysql-pre-sms-agent-user)
+    password: ENC(mysql-pre-sms-agent-password)
+  # 文件上传配置
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+
+# MyBatis Plus 配置
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.br.sms.agentweb.entity,com.br.sms.agentcommon.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+rocketmq:
+  # 多个NameServer，host:port;host:port，RocketMQProperties
+  name-server: 10.100.123.171:9876;10.100.123.172:9876;10.100.123.173:9876
+  producer:
+    # 发送同一类消息的设置为同一个group，保证唯一
+    group: Marketing_Default_Group
+    # 发送消息失败重试次数，默认2
+    retryTimesWhenSendFailed: 3
+    # 异步消息重试此处，默认2
+    retryTimesWhenSendAsyncFailed: 2
+    # 发送消息超时时间，默认3000
+    sendMessageTimeout: 5000
+    # 消息最大长度，默认1024 * 1024 * 4(默认4M)
+    maxMessageSize: 4194304
+    # 压缩消息阈值，默认4k(1024 * 4)
+    compressMessageBodyThreshold: 4096
+    # 是否在内部发送失败时重试另一个broker，默认false
+    retryNextServer: false
+    # access-key
+    #accessKey: xxx
+    # secret-key
+    #secretKey: xxx
+    # 是否启用消息跟踪，默认false
+    enableMsgTrace: false
+    # 消息跟踪主题的名称值。如果不进行配置，可以使用默认的跟踪主题名称
+    customizedTraceTopic: RMQ_SYS_TRACE_TOPIC
+    namespace: ${ROCKETMQ_NAMESPACE:pre_istio}
+  consumer:
+    # 配置指定group是否启动监听器 group1.topic1 = false
+    # 配置指定group是否启动监听器 group1.topic1 = false
+    #listeners:
+    # key：group名称
+    #rocketmq_source_code_group:
+    # value：{key: topic名称: value: true/false}
+    #rocketmq_source_code: true
+    # 指定消费组
+    group: Marketing_Default_Group
+    # 指定topic，启动时就会注册
+    #topic: springboot_consumer_xxx
+    # 一次拉取消息最大值，注意是拉取消息的最大值而非消费最大值
+    pull-batch-size: 5
+    # 其他配置参考属性类
+    namespace: ${ROCKETMQ_NAMESPACE:pre_istio}
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}

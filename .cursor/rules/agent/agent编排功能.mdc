@@ -1,0 +1,18 @@
+---
+description: Agent 编排模块业务约定与实现约束，编辑 Agent 编排相关代码时自动加载；需求变更时直接修改本规则
+globs: ["**/agentconfig/**", "**/AgentConfig*", "**/agent-config/**", "**/TemplateTagBinding*"]
+---
+
+# Agent 编排功能（薄层约束）
+
+实现 Agent 编排加载、保存、打标、生成规则、调试沙箱等须遵守以下要点；**完整业务约定与 LLM 规范**见文档。
+
+## 关键约束
+
+- **入口**：编排页仅从策略列表进入，入参至少 strategyId、可选 agentConfigId；模板按策略 api_code 查 sms_template，勾选状态来自 sms_template_tag_binding（by agent_config_id）。
+- **保存编排**：唯一写入口；入参含 strategyId、initial_template_id、bindings、business_rule_prompt 等；全量替换 sms_template_tag_binding，若有 strategyId 则更新 sms_strategy.agent_config_id 并 is_effective=1。
+- **LLM**：TAGGING/RULE_GEN/DECISION 均写 sms_llm_log；DECISION 响应含 thought、selected_tag、selected_template、variables、confidence、summary、extract；标签由前端 8 种预设，传 **tagName**（标签名称）。
+
+## 详细规则与接口
+
+详见 @.cursor/docs/agent/agent编排功能规则.md ；功能描述与流程图见 @.cursor/docs/agent/Agent编排功能描述.md 、 @.cursor/docs/agent/agent编排页面流程图.md ；接口见 @.cursor/docs/agent/Agent编排接口文档.md 。

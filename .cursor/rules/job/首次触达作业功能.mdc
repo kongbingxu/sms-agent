@@ -1,0 +1,74 @@
+# 首次触达作业功能描述
+
+## 一、功能概述
+
+任务执行 Job 是 sms-agent 中的定时任务，负责在指定时间窗口内拉取进行中的短信任务，按策略与配置生成短信内容，调用下游短信接口发送，并更新任务、案例、会话、消息等数据库记录。任务按分片执行，支持多实例并行。
+
+## 二、触发与执行方式
+
+- **调度方式**：Elastic-Job 定时触发，**每 1 分钟**执行一次。
+
+## 三、主流程说明
+
+### 1. 任务筛选
+
+- 查询 **sms_task** 表，条件：`status = 1`（待启动）和`status = 2`（运行中）且当前时间大于任务的 `end_time`；查询出后，将这批任务的状态更新为已完成。
+- 查询 **sms_task** 表。
+- 条件：`status = 1`（待启动）和`status = 2`（运行中），且当前时间在任务的 `start_time` 与 `end_time` 之间。
+- 得到在时间窗口内且处于进行中的任务列表。
+
+### 2. 策略与配置获取
+
+- 按 `task.strategy_id` 查询 **sms_strategy** 表，获取策略信息。
+- 按 `strategy.agent_config_id` 查询 **sms_agent_config** 表，获取坐席/代理配置。
+- 从配置中取得 **initial_template_id**，用于后续拉取短信模板内容。
+
+### 2.1 编排静默窗口（与客户回复同源）
+
+- 取得 `sms_agent_config` 后，若 **`slient_start_time`、`slient_end_time` 在库中均非空** 且解析成功，则用 **`com.br.sms.agentcommon.util.AgentSilentWindowHelper#isNowInSilentWindow`** 判断当前时刻是否处于静默区间（**跨日**语义与客户回复 MQ 延时一致，见 [agent编排功能规则](../../docs/agent/agent编排功能规则.md) 第九节）。
+- **任一端为 NULL/空** 或 **解析失败** → **不按静默拦截**，继续发送流程。
+- **当前在静默内** → **本调度跳过发送**（打 warn 日志并返回），**不将任务置为执行失败**；后续调度在非静默时段可正常发送。
+
+### 3. 案例列表与分批处理
+
+- 按当前 `task_id` 查询 **sms_case** 表，条件：`status = 1`（待处理）。
+- 对案例进行**分批处理**，再对**案例**逐条处理，避免单次数据量过大。
+
+### 4. 模板内容与变量填充
+
+- 根据 `initial_template_id` 查询**sms_template**获取短信模板内容。
+- 使用 **case.variables** 对模板中的变量进行替换，生成最终短信正文。
+
+### 5. 幂等与发送
+
+- **会话 ID**：使用 UUID 或 BISONT 编码生成唯一会话 ID。
+- **请求 ID**：使用幂等算法生成**全局唯一请求 ID**，保证重复调用不会重复计费或重复发送。
+- 调用**短信引擎发送短信接口**，传入：请求 ID、手机号、模板及变量（或最终内容）。
+
+### 6. 数据落库与状态更新
+
+- **sms_session**：写入会话信息，如 `first_request_id`、`last_request_id`、`first_reach_time` 等。
+- **sms_message**：写入单条短信记录，关联 `session_id`、`request_id`，`message_type = 1`（发送），`send_status = 1`（成功）。
+- **sms_case**：将当前案例状态更新为 `status = 2`（处理成功）。
+- **sms_task**：按业务规则更新任务状态（图中标注为 `status = 2` 进行中，可能表示任务仍在执行或已推进到某一阶段，具体以实际业务为准）。
+- **执行失败**：若根据策略/配置找不到 `initial_template_id` 或模板不存在，则将任务状态置为 **4-执行失败**；仅状态为 4 的任务允许在页面上修改，修改保存后置为未启动，下次作业可再次扫描执行。
+
+## 四、涉及数据与依赖
+
+| 数据/依赖       | 说明 |
+|-----------------|------|
+| sms_task        | 任务主表，驱动 Job 筛选与分片。 |
+| sms_strategy    | 策略表，关联 agent_config。 |
+| sms_agent_config| 坐席配置，含 initial_template_id。 |
+| sms_case        | 案例表，待处理案例 status=1，处理后置为 2。 |
+| sms_session     | 会话表，记录 first/last request_id、first_reach_time 等。 |
+| sms_message     | 消息表，记录每条发送记录及发送状态。 |
+| sms_template     | 按 initial_template_id 获取模板内容。 |
+| 短信引擎发送短信接口     | 短信发送接口，需请求 ID、手机号、模板/变量。 |
+
+## 五、设计要点摘要
+
+- **幂等**：请求 ID 幂等生成，避免重复发送与重复计费。
+- **分片**：每 Pod 一个 task_id，适合多实例部署。
+- **状态闭环**：从任务→策略→配置→案例→会话→消息，各表状态与关联关系完整。
+- **时间窗口**：仅在 `start_time`～`end_time` 内处理，满足定时、限时发送需求。

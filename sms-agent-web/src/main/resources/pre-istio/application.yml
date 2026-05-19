@@ -1,0 +1,16 @@
+spring:
+  profiles:
+    active: pre
+
+# exporter监控
+endpoints:
+  prometheus:
+    enabled: true
+    path: /prometheus
+    sensitive: false
+
+# 线程池动态配置监控
+tp:
+  dynamic:
+    metric:
+      enabled: true

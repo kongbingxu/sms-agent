@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsStrategyMapper">
+
+    <!-- 策略列表分页：表含 api_code，供数据权限拦截器包裹 in(api_code) -->
+    <select id="selectStrategyPage" resultType="com.br.sms.agentcommon.entity.SmsStrategy">
+        SELECT id, api_code, agent_config_id, strategy_code, strategy_name, user_type, extend, is_effective,
+               is_delete, create_en, update_en, create_time, update_time
+        FROM sms_strategy
+        WHERE is_delete = 0
+        <if test="query.apiCode != null and query.apiCode != ''">
+            AND api_code = #{query.apiCode}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (strategy_code LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR strategy_name LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR user_type LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        ORDER BY update_time DESC
+    </select>
+
+    <!-- 有效策略选项列表：表含 api_code，供数据权限拦截器使用 -->
+    <select id="selectEffectiveOptions" resultType="com.br.sms.agentcommon.entity.SmsStrategy">
+        SELECT id, api_code, agent_config_id, strategy_code, strategy_name, user_type, extend, is_effective,
+               is_delete, create_en, update_en, create_time, update_time
+        FROM sms_strategy
+        WHERE is_delete = 0 AND is_effective = 1
+        <if test="apicodes != null and apicodes.size() > 0">
+            AND api_code IN
+            <foreach collection="apicodes" item="code" open="(" separator="," close=")">
+                #{code}
+            </foreach>
+        </if>
+        <if test="apicodes == null or apicodes.size() == 0">
+            <if test="apiCode != null and apiCode != ''">
+                AND api_code = #{apiCode}
+            </if>
+        </if>
+        ORDER BY update_time DESC
+    </select>
+</mapper>

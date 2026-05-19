@@ -1,0 +1,156 @@
+server:
+  port: 19629
+
+spring:
+  application:
+    name: sms-agent-task
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://10.100.151.202:2888/sms_agent?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ENC(mysql-pre-sms-agent-user)
+    password: ENC(mysql-pre-sms-agent-password)
+
+
+# MyBatis Plus 配置
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.br.sms.agenttask.entity,com.br.sms.agentcommon.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# 下游接口：域名/服务名抽象，接口 URL 区分（pre），二级目录 antaios / robotai-support / sms-web
+api:
+  antaios:
+    baseUrl: http://antaios-app-voice-prec
+    llmMerchants: ${api.antaios.baseUrl}/voice/llmApp/llmMerchants
+    generate: ${api.antaios.baseUrl}/voice/llmApp/generate
+  robotai-support:
+    baseUrl: http://k8stest.brapp.com/compass-api/api/robotai-support-service
+    phoneLocation: ${api.robotai-support.baseUrl}/location/idAndPhoneBatch
+  sms-web:
+    baseUrl: http://k8stest.brapp.com/compass-api/api/sms-web-api
+    templateListByType: ${api.sms-web.baseUrl}/template/listByType
+    send2Queue: ${api.sms-web.baseUrl}/sms/send2Queue
+  robotai-outbound:
+    baseUrl: http://k8stest.brapp.com/compass-api/api/robotai-outbound-service
+    report: ${api.robotai-outbound.baseUrl}/smsReport/report
+
+# 短信引擎配置（仅商户/鉴权，URL 从 api.sms-web 读取）
+sms-engine:
+  merchantId: 2026021101
+  systemName: AISms
+  merchantKey: 3OUYGVLNKGJQH1DNRANM5CPBJV821XQO
+
+otherConfig:
+  encodeMapping:
+    appName: SMSAGENT
+    appSecretKey: f74dff5d829e4e60237b7b841da38542
+
+
+
+# 大模型默认配置
+llm:
+  default:
+    timeout: 30000
+    max-retries: 3
+
+rocketmq:
+  # 多个NameServer，host:port;host:port，RocketMQProperties
+  name-server: 10.100.123.171:9876;10.100.123.172:9876;10.100.123.173:9876
+  producer:
+    # 发送同一类消息的设置为同一个group，保证唯一
+    group: Marketing_Default_Group
+    # 发送消息失败重试次数，默认2
+    retryTimesWhenSendFailed: 3
+    # 异步消息重试此处，默认2
+    retryTimesWhenSendAsyncFailed: 2
+    # 发送消息超时时间，默认3000
+    sendMessageTimeout: 5000
+    # 消息最大长度，默认1024 * 1024 * 4(默认4M)
+    maxMessageSize: 4194304
+    # 压缩消息阈值，默认4k(1024 * 4)
+    compressMessageBodyThreshold: 4096
+    # 是否在内部发送失败时重试另一个broker，默认false
+    retryNextServer: false
+    # access-key
+    #accessKey: xxx
+    # secret-key
+    #secretKey: xxx
+    # 是否启用消息跟踪，默认false
+    enableMsgTrace: false
+    # 消息跟踪主题的名称值。如果不进行配置，可以使用默认的跟踪主题名称
+    customizedTraceTopic: RMQ_SYS_TRACE_TOPIC
+  consumer:
+    # 配置指定group是否启动监听器 group1.topic1 = false
+    # 配置指定group是否启动监听器 group1.topic1 = false
+    #listeners:
+    # key：group名称
+    #rocketmq_source_code_group:
+    # value：{key: topic名称: value: true/false}
+    #rocketmq_source_code: true
+    # 指定消费组
+    group: Marketing_Default_Group
+    # 指定topic，启动时就会注册
+    #topic: springboot_consumer_xxx
+    # 一次拉取消息最大值，注意是拉取消息的最大值而非消费最大值
+    pull-batch-size: 5
+elasticjob:
+  regCenter:
+    #zookeeper 的ip:port
+    serverLists: 10.100.123.54:2181,10.100.123.58:2181,10.100.123.59:2181
+    #名命空间
+    namespace: sms-agent-task-job-pre
+    base-sleep-time-milliseconds: 1000
+    max-sleep-time-milliseconds: 3000
+    max-retries: 5
+    # ZK 会话与连接超时（毫秒），避免网络抖动导致 session 过期
+    session-timeout-milliseconds: 30000
+    connection-timeout-milliseconds: 20000
+  jobs:
+    #你的这个定时任务名称，自定义名称
+    firstReachJob:
+      #定时任务的全路径名
+      elasticJobClass: com.br.sms.agenttask.job.FirstReachJob
+      #定时任务执行的cron表达式（每分钟执行）
+      cron: 0 0 * * * ?
+      #分片数量
+      shardingTotalCount: 1
+      overwrite: true
+    summaryJob:
+      elasticJobClass: com.br.sms.agenttask.job.SummaryJob
+      cron: 0 0 * * * ?
+      shardingTotalCount: 1
+      overwrite: true
+    templateAndModelFetchJob:
+      #定时任务的全路径名（模板+模型同步）
+      elasticJobClass: com.br.sms.agenttask.job.TemplateAndModelFetchJob
+      #定时任务执行的cron表达式（每小时整点执行）
+      cron: 0 0 * * * ?
+      #分片数量
+      shardingTotalCount: 1
+      overwrite: true
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}

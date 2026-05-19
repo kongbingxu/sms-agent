@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.br.sms.agentcommon.mapper.SmsApiCodeConfigMapper">
+
+    <!-- 商户列表：表含 api_code，供数据权限拦截器包裹 in(api_code) -->
+    <select id="selectMerchantList" resultType="com.br.sms.agentcommon.entity.SmsApiCodeConfig">
+        SELECT id, api_code, cid, merchant_name, extend, is_delete, create_time, update_time
+        FROM sms_api_code_config
+        WHERE is_delete = 0
+        <if test="apicodes != null and apicodes.size() > 0">
+            AND api_code IN
+            <foreach collection="apicodes" item="code" open="(" separator="," close=")">
+                #{code}
+            </foreach>
+        </if>
+        ORDER BY api_code ASC
+    </select>
+</mapper>
